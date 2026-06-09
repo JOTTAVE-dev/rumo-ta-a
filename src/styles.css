@@ -402,6 +402,7 @@ button:disabled { cursor: not-allowed; opacity: .42; }
 }
 
 .roster-list .player-card > strong {
+  color: var(--ink);
   overflow: hidden;
   font-family: "Inter", sans-serif;
   font-size: 11px;
@@ -409,6 +410,14 @@ button:disabled { cursor: not-allowed; opacity: .42; }
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.roster-list .player-card,
+.roster-list .player-card:active,
+.roster-list .player-card:focus,
+.roster-list .player-card:visited {
+  color: var(--ink);
+  -webkit-tap-highlight-color: rgba(200, 162, 75, .2);
 }
 
 .roster-list .player-card > b {
@@ -952,27 +961,73 @@ button:disabled { cursor: not-allowed; opacity: .42; }
 }
 
 @media (max-width: 760px) {
+  html { scroll-behavior: smooth; }
+  body { overflow-x: hidden; }
   .landing { height: auto; min-height: 100vh; display: block; padding: 0 20px; overflow: visible; }
-  .landing-nav { height: 80px; }
+  .landing-nav { height: 68px; }
   .edition-tag { display: none; }
-  .hero { display: flex; flex-direction: column; padding: 55px 0; gap: 50px; }
+  .hero { display: flex; flex-direction: column; padding: 34px 0 28px; gap: 34px; }
   .hero-copy { width: 100%; }
-  .hero h1 { font-size: 61px; }
-  .hero-board { width: min(430px, 92%); }
+  .hero h1 { font-size: clamp(52px, 17vw, 72px); }
+  .hero-text { max-width: none; font-size: 15px; }
+  .hero-board { align-self: center; width: min(390px, 94%); }
+  .mini-pitch { width: 100%; height: auto; min-height: 0; aspect-ratio: 3 / 4; }
+  .button--large { width: 100%; min-height: 50px; }
+  .microcopy { line-height: 1.45; }
   .steps { grid-template-columns: 1fr; }
-  .step { border-right: 0; border-bottom: 1px solid var(--line); }
-  .game-header { grid-template-columns: 1fr auto; padding: 0 12px; }
+  .step { min-height: 74px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .game-header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    grid-template-columns: 1fr auto;
+    height: 60px;
+    padding: 0 10px;
+  }
   .game-header-brand { gap: 7px; }
   .game-header-brand > small,
   .header-tactics { display: none; }
   .header-tools button span { display: none; }
+  .header-tools button { min-width: 40px; min-height: 40px; justify-content: center; }
+  .icon-button { min-width: 40px; min-height: 40px; }
   .game-header-brand .brand { justify-self: auto; }
-  .draft-layout { display: flex; flex-direction: column; }
+  .game-shell { min-height: 100dvh; }
+  .draft-layout { display: flex; flex-direction: column; min-height: calc(100dvh - 60px); }
   .settings-panel { border-right: 0; border-bottom: 1px solid var(--line); }
-  .roster-list { max-height: 360px; flex: none; }
-  .center-column { padding: 15px 14px 25px; }
-  .pitch { height: 520px; }
+  .panel { padding: 16px; }
+  .panel select,
+  .segmented button,
+  .mode-cards button,
+  .reroll-box button { min-height: 44px; }
+  .roster-list { max-height: 48dvh; flex: none; }
+  .roster-list .player-card { min-height: 48px; padding: 9px 4px; }
+  .center-column {
+    scroll-margin-top: 60px;
+    min-height: auto;
+    padding: 12px 10px 20px;
+    overflow: visible;
+  }
+  .draw-card { flex-basis: auto; min-height: 72px; }
+  .draw-result { max-width: 100%; }
+  .draw-identity { max-width: 100%; gap: 8px; padding-inline: 4px; }
+  .draw-identity strong { max-width: 145px; overflow: hidden; font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }
+  .flag-monogram { padding: 8px; }
+  .choose-hint { font-size: 8px; white-space: normal; text-align: center; }
+  .position-hint { min-height: 66px; }
+  .position-hint span { line-height: 1.35; }
+  .pitch {
+    width: min(100%, 430px);
+    height: auto;
+    max-height: none;
+    aspect-ratio: 3 / 4;
+  }
+  .pitch-slot { width: 46px; height: 46px; }
+  .pitch-slot.filled { width: 49px; height: 49px; }
+  .pitch-slot.filled span { top: 51px; max-width: 72px; }
+  .cup-button { width: min(100%, 430px); min-height: 48px; }
   .squad-list { grid-template-columns: 1fr 1fr; }
+  .squad-panel { padding-bottom: 28px; }
+  .squad-list > div { min-height: 36px; }
   .player-grid { grid-template-columns: 1fr 1fr; max-height: 420px; }
   .drawer-heading small { display: none; }
   .scoreboard { grid-template-columns: 1fr 100px 1fr; }
@@ -982,16 +1037,34 @@ button:disabled { cursor: not-allowed; opacity: .42; }
   .campaign-track { overflow-x: auto; justify-content: flex-start; }
   .campaign-track > div { min-width: 85px; }
   .match-report { grid-template-columns: 1fr; }
-  .campaign-shell { padding: 16px 14px 35px; }
+  .campaign-shell { padding: 16px 12px 35px; }
   .campaign-head { align-items: flex-start; flex-direction: column; gap: 16px; }
-  .campaign-controls { width: 100%; flex-wrap: wrap; }
+  .campaign-head h1 { font-size: 48px; }
+  .campaign-controls { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: 7px; }
+  .campaign-controls button,
+  .campaign-controls select { min-height: 44px; width: 100%; }
+  .campaign-controls select { grid-column: 1 / -1; }
+  .campaign-controls .theme-pill { display: none; }
+  .campaign-match { margin-top: 16px; }
   .campaign-match-head { grid-template-columns: auto auto 1fr auto; gap: 7px; padding: 9px 10px; }
-  .campaign-match-head > strong { grid-column: 3 / 4; font-size: 15px; }
+  .campaign-match-head > strong { grid-column: 3 / 4; font-size: 15px; white-space: normal; }
   .campaign-match-head > b { font-size: 20px; }
   .live-minute { grid-column: 1 / -1; text-align: left; }
-  .campaign-goals { padding-left: 18px; }
+  .campaign-goals { min-height: 150px; padding: 8px 10px 14px 16px; }
+  .campaign-goal { grid-template-columns: 34px 18px 1fr; font-size: 12px; }
+  .campaign-next { width: 100%; min-height: 52px; justify-content: center; }
   .campaign-mini-track { overflow-x: auto; grid-template-columns: repeat(8, 90px); }
-  .summary-grid { grid-template-columns: 1fr; margin-top: -20px; }
+  .group-table { width: 100%; padding: 14px; overflow-x: auto; }
+  .summary-banner { min-height: 310px; padding: 24px 16px 42px; }
+  .summary-banner h1 { font-size: clamp(42px, 14vw, 62px); }
+  .summary-grid { grid-template-columns: 1fr; margin-top: -20px; padding: 0 12px; }
+  .summary-card { padding: 16px; }
+  .lineup-summary .pitch { width: 100%; height: auto; aspect-ratio: 3 / 4; }
+  .honors { grid-template-columns: 1fr; }
+  .match-list > div { grid-template-columns: 1fr auto; gap: 8px; }
+  .match-list small { grid-column: 1 / -1; text-align: left; }
+  .summary-actions { position: sticky; bottom: 0; z-index: 10; padding: 10px 12px max(10px, env(safe-area-inset-bottom)); background: rgba(243,236,216,.96); }
+  .summary-actions .button { min-height: 48px; }
 }
 
 @media (min-width: 761px) and (max-height: 700px) {
@@ -1009,15 +1082,14 @@ button:disabled { cursor: not-allowed; opacity: .42; }
 
 @media (max-width: 480px) {
   .brand--compact > div:last-child { display: none; }
-  .hero h1 { font-size: 51px; }
+  .hero h1 { font-size: 54px; }
   .hero-signature { align-items: flex-end; gap: 12px; }
   .hero-signature .eyebrow { padding-left: 12px; font-size: 10px; }
   .hero-score { font-size: 60px; }
   .hero-text { font-size: 15px; }
   .player-grid { grid-template-columns: 1fr; }
-  .pitch { height: 480px; }
-  .pitch-slot { width: 42px; height: 42px; }
-  .pitch-slot.filled { width: 47px; height: 47px; }
+  .pitch-slot { width: 43px; height: 43px; }
+  .pitch-slot.filled { width: 46px; height: 46px; }
   .squad-list { grid-template-columns: 1fr; }
   .metrics { grid-template-columns: 1fr; gap: 4px; }
   .draw-identity { gap: 9px; }

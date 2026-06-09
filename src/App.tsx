@@ -194,6 +194,7 @@ function Draft({
   const [drawAnimation, setDrawAnimation] = useState<"idle" | "confirmed" | "rolling">("idle");
   const [confirmedPlayer, setConfirmedPlayer] = useState("");
   const timers = useRef<number[]>([]);
+  const fieldSection = useRef<HTMLElement | null>(null);
   const formation = getFormation(state.formationId);
   const metrics = calculateMetrics(state.picks, state.style);
   const pendingSlots = pending
@@ -221,6 +222,11 @@ function Draft({
 
   const setSettings = (patch: Partial<GameState>) => onChange({ ...state, ...patch });
   useEffect(() => () => timers.current.forEach(window.clearTimeout), []);
+  useEffect(() => {
+    if (pending && window.matchMedia("(max-width: 760px)").matches) {
+      fieldSection.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [pending]);
 
   const roll = (keep?: "team" | "year") => {
     if (drawAnimation !== "idle") return;
@@ -338,7 +344,7 @@ function Draft({
           )}
         </aside>
 
-        <section className="center-column">
+        <section className="center-column" ref={fieldSection}>
           <div className="draw-card">
             {drawAnimation === "confirmed" ? (
               <div className="pick-confirmed">
