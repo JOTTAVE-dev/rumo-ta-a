@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calculateMetrics, compatibleSlots, drawCombination, simulateCampaign } from "./engine";
+import { getFormation } from "./formations";
 import type { DraftPick, HistoricalPlayer } from "./types";
 
 const player = (
@@ -44,6 +45,19 @@ const fullTeam = (): DraftPick[] => {
 };
 
 describe("regras do draft", () => {
+  it("distribui a formação com profundidade e largura realistas", () => {
+    const formation = getFormation("4-3-3");
+    const leftBack = formation.slots.find((slot) => slot.label === "LE")!;
+    const centerBack = formation.slots.find((slot) => slot.label === "ZAG")!;
+    const winger = formation.slots.find((slot) => slot.label === "PE")!;
+    const striker = formation.slots.find((slot) => slot.label === "CA")!;
+
+    expect(leftBack.x).toBeLessThan(centerBack.x);
+    expect(leftBack.y).toBeLessThan(centerBack.y);
+    expect(winger.x).toBeLessThan(25);
+    expect(striker.y).toBeLessThan(winger.y);
+  });
+
   it("aceita apenas vagas livres do mesmo setor", () => {
     const picks: DraftPick[] = [{ slotId: "LE-0-0", player: player("d1", "DEF") }];
     const slots = compatibleSlots(player("d2", "DEF"), "4-3-3", picks);

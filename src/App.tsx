@@ -60,6 +60,77 @@ const positionLabel: Record<string, string> = {
   FWD: "ATA"
 };
 
+const portraitCache = new Map<string, string | null>();
+
+interface WikipediaImageResponse {
+  query?: {
+    pages?: Record<string, {
+      thumbnail?: {
+        source?: string;
+      };
+    }>;
+  };
+}
+
+function PlayerPortrait({ player }: { player: HistoricalPlayer }) {
+  const [source, setSource] = useState<string | null | undefined>(
+    portraitCache.get(player.personId)
+  );
+  const initials = player.name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("");
+
+  useEffect(() => {
+    let active = true;
+    const cached = portraitCache.get(player.personId);
+    if (cached !== undefined) {
+      setSource(cached);
+      return () => { active = false; };
+    }
+
+    const search = `${player.name} futebol ${player.team}`;
+    const params = new URLSearchParams({
+      action: "query",
+      format: "json",
+      origin: "*",
+      generator: "search",
+      gsrsearch: search,
+      gsrlimit: "5",
+      prop: "pageimages",
+      piprop: "thumbnail",
+      pithumbsize: "180"
+    });
+
+    fetch(`https://pt.wikipedia.org/w/api.php?${params}`)
+      .then((response) => response.json())
+      .then((data: WikipediaImageResponse) => {
+        const image = Object.values(data.query?.pages ?? {})
+          .find((page) => page.thumbnail?.source)?.thumbnail?.source ?? null;
+        portraitCache.set(player.personId, image);
+        if (active) setSource(image);
+      })
+      .catch(() => {
+        portraitCache.set(player.personId, null);
+        if (active) setSource(null);
+      });
+
+    return () => { active = false; };
+  }, [player.personId, player.name, player.team]);
+
+  return (
+    <span className="player-portrait" aria-hidden="true">
+      {source ? (
+        <img src={source} alt="" onError={() => setSource(null)} />
+      ) : (
+        <b>{initials}</b>
+      )}
+    </span>
+  );
+}
+
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <div className={`brand ${compact ? "brand--compact" : ""}`}>
@@ -160,7 +231,8 @@ function Pitch({
             aria-label={highlighted ? `Escalar nesta posição: ${slot.label}` : slot.label}
             key={slot.id}
           >
-            <span>{pick ? pick.player.name.split(" ").at(-1) : slot.label}</span>
+            {pick && <PlayerPortrait player={pick.player} />}
+            <span className="pitch-player-name">{pick ? pick.player.name.split(" ").at(-1) : slot.label}</span>
             {pick && <small>{pick.player.overall}</small>}
             {pick && <em>{slot.label}</em>}
           </button>
@@ -430,6 +502,10 @@ function Tournament({ state, onChange }: { state: GameState; onChange: (state: G
   const [speed, setSpeed] = useState<"normal" | "fast" | "turbo">("normal");
   const [paused, setPaused] = useState(true);
   const [started, setStarted] = useState(false);
+  const [goalCelebration, setGoalCelebration] = useState("");
+  const previousOurGoals = useRef(0);
+  const audioContext = useRef<AudioContext | null>(null);
+  const celebrationTimer = useRef<number | null>(null);
   const campaign = state.campaign!;
   const current = campaign.matches[visible - 1];
   const finished = visible >= campaign.matches.length;
@@ -456,7 +532,54 @@ function Tournament({ state, onChange }: { state: GameState; onChange: (state: G
     setMinute(0);
     setPaused(true);
     setStarted(false);
+    setGoalCelebration("");
+    previousOurGoals.current = 0;
   }, [visible]);
+
+  useEffect(() => () => {
+    if (celebrationTimer.current) window.clearTimeout(celebrationTimer.current);
+    audioContext.current?.close();
+  }, []);
+
+  const playGoalSound = () => {
+    const AudioContextClass = window.AudioContext;
+    const context = audioContext.current ?? new AudioContextClass();
+    audioContext.current = context;
+    void context.resume();
+
+    const now = context.currentTime;
+    const master = context.createGain();
+    master.gain.setValueAtTime(0.0001, now);
+    master.gain.exponentialRampToValueAtTime(0.34, now + 0.03);
+    master.gain.exponentialRampToValueAtTime(0.0001, now + 1.7);
+    master.connect(context.destination);
+
+    [392, 523.25, 659.25].forEach((frequency, index) => {
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = index === 0 ? "sawtooth" : "square";
+      oscillator.frequency.setValueAtTime(frequency, now);
+      oscillator.frequency.linearRampToValueAtTime(frequency * 1.08, now + 0.8);
+      gain.gain.setValueAtTime(0.11 / (index + 1), now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.45);
+      oscillator.connect(gain);
+      gain.connect(master);
+      oscillator.start(now + index * 0.05);
+      oscillator.stop(now + 1.5);
+    });
+  };
+
+  useEffect(() => {
+    if (liveOurGoals <= previousOurGoals.current) return;
+    const latestGoal = visibleEvents
+      .filter((event) => event.type === "goal" && event.side === "ours")
+      .at(-1);
+    previousOurGoals.current = liveOurGoals;
+    setGoalCelebration(latestGoal?.text.replace(". GOL!", "") ?? "GOL DO SEU TIME!");
+    playGoalSound();
+    if (celebrationTimer.current) window.clearTimeout(celebrationTimer.current);
+    celebrationTimer.current = window.setTimeout(() => setGoalCelebration(""), 2400);
+  }, [liveOurGoals, visibleEvents]);
 
   const next = () => {
     if (!matchEnded) return;
@@ -465,6 +588,13 @@ function Tournament({ state, onChange }: { state: GameState; onChange: (state: G
   };
   return (
     <main className="tournament-page">
+      {goalCelebration && (
+        <div className="goal-celebration" role="status" aria-live="assertive">
+          <div className="goal-rays" />
+          <strong>GOOOOL!</strong>
+          <span>{goalCelebration}</span>
+        </div>
+      )}
       <div className="campaign-shell">
         <header className="campaign-head">
           <div>
@@ -512,6 +642,8 @@ function Tournament({ state, onChange }: { state: GameState; onChange: (state: G
           disabled={started && !matchEnded}
           onClick={() => {
             if (!started) {
+              audioContext.current ??= new AudioContext();
+              void audioContext.current.resume();
               setStarted(true);
               setPaused(false);
             } else {
