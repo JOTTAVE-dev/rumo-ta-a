@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calculateMetrics, compatibleSlots, drawCombination, simulateCampaign } from "./engine";
 import { getFormation, getStyledFormationSlots } from "./formations";
+import { calculateHistoricalOverall } from "./data";
 import type { DraftPick, HistoricalPlayer } from "./types";
 
 const player = (
@@ -115,6 +116,26 @@ describe("regras do draft", () => {
 });
 
 describe("métricas e Copa", () => {
+  it("valoriza o desempenho do jogador na edição da Copa", () => {
+    const reserve = calculateHistoricalOverall({
+      sector: "FWD", appearances: 1, starts: 0, goals: 0,
+      bestStage: 0, pedigree: 2, noise: 0
+    });
+    const starter = calculateHistoricalOverall({
+      sector: "FWD", appearances: 6, starts: 6, goals: 3,
+      bestStage: 8, pedigree: 7, noise: 0
+    });
+    const scoringDefender = calculateHistoricalOverall({
+      sector: "DEF", appearances: 6, starts: 6, goals: 1,
+      bestStage: 6, pedigree: 5, noise: 0
+    });
+
+    expect(reserve).toBeGreaterThanOrEqual(70);
+    expect(starter).toBeGreaterThanOrEqual(93);
+    expect(scoringDefender).toBeGreaterThanOrEqual(90);
+    expect(starter).toBeGreaterThan(reserve);
+  });
+
   it("redistribui força conforme o estilo", () => {
     const picks = fullTeam();
     const defensive = calculateMetrics(picks, "Defensivo");

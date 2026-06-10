@@ -62,15 +62,82 @@ const positionLabel: Record<string, string> = {
 
 const portraitCache = new Map<string, string | null>();
 
-interface WikipediaImageResponse {
-  query?: {
-    pages?: Record<string, {
-      thumbnail?: {
-        source?: string;
-      };
-    }>;
-  };
+interface WikidataSearchResponse {
+  search?: Array<{
+    id: string;
+    description?: string;
+  }>;
 }
+
+interface WikidataEntityResponse {
+  entities?: Record<string, {
+    claims?: {
+      P18?: Array<{
+        mainsnak?: {
+          datavalue?: {
+            value?: string;
+          };
+        };
+      }>;
+      P569?: Array<{
+        mainsnak?: {
+          datavalue?: {
+            value?: {
+              time?: string;
+            };
+          };
+        };
+      }>;
+    };
+  }>;
+}
+
+const footballDescription = /(football|futebol|soccer|calciatore|footballeur|fußball)/i;
+
+const findWikidataPortrait = async (player: HistoricalPlayer, language: "pt" | "en") => {
+  const searchParams = new URLSearchParams({
+    action: "wbsearchentities",
+    search: player.name,
+    language,
+    uselang: language,
+    limit: "8",
+    format: "json",
+    origin: "*"
+  });
+  const searchResponse = await fetch(`https://www.wikidata.org/w/api.php?${searchParams}`);
+  if (!searchResponse.ok) return null;
+  const searchData = await searchResponse.json() as WikidataSearchResponse;
+  const candidates = searchData.search?.filter((item) =>
+    footballDescription.test(item.description ?? "")
+  ) ?? [];
+  if (!candidates.length) return null;
+
+  const entityParams = new URLSearchParams({
+    action: "wbgetentities",
+    ids: candidates.map((candidate) => candidate.id).join("|"),
+    props: "claims",
+    format: "json",
+    origin: "*"
+  });
+  const entityResponse = await fetch(`https://www.wikidata.org/w/api.php?${entityParams}`);
+  if (!entityResponse.ok) return null;
+  const entityData = await entityResponse.json() as WikidataEntityResponse;
+  const portrait = candidates
+    .map((candidate) => {
+      const claims = entityData.entities?.[candidate.id]?.claims;
+      const filename = claims?.P18?.[0]?.mainsnak?.datavalue?.value;
+      const birthTime = claims?.P569?.[0]?.mainsnak?.datavalue?.value?.time;
+      const birthYear = birthTime ? Number(birthTime.slice(1, 5)) : undefined;
+      return { filename, birthYear };
+    })
+    .find(({ filename, birthYear }) =>
+      filename && (!birthYear || (player.year - birthYear >= 16 && player.year - birthYear <= 45))
+    );
+
+  return portrait?.filename
+    ? `https://commons.wikimedia.org/wiki/Special:Redirect/file/${encodeURIComponent(portrait.filename)}?width=240`
+    : null;
+};
 
 function PlayerPortrait({ player }: { player: HistoricalPlayer }) {
   const [source, setSource] = useState<string | null | undefined>(
@@ -91,24 +158,9 @@ function PlayerPortrait({ player }: { player: HistoricalPlayer }) {
       return () => { active = false; };
     }
 
-    const search = `${player.name} futebol ${player.team}`;
-    const params = new URLSearchParams({
-      action: "query",
-      format: "json",
-      origin: "*",
-      generator: "search",
-      gsrsearch: search,
-      gsrlimit: "5",
-      prop: "pageimages",
-      piprop: "thumbnail",
-      pithumbsize: "180"
-    });
-
-    fetch(`https://pt.wikipedia.org/w/api.php?${params}`)
-      .then((response) => response.json())
-      .then((data: WikipediaImageResponse) => {
-        const image = Object.values(data.query?.pages ?? {})
-          .find((page) => page.thumbnail?.source)?.thumbnail?.source ?? null;
+    findWikidataPortrait(player, "pt")
+      .then((image) => image ?? findWikidataPortrait(player, "en"))
+      .then((image) => {
         portraitCache.set(player.personId, image);
         if (active) setSource(image);
       })
@@ -121,11 +173,17 @@ function PlayerPortrait({ player }: { player: HistoricalPlayer }) {
   }, [player.personId, player.name, player.team]);
 
   return (
-    <span className="player-portrait" aria-hidden="true">
+    <span
+      className={`player-portrait ${source === undefined ? "is-loading" : ""}`}
+      aria-hidden="true"
+    >
       {source ? (
         <img src={source} alt="" onError={() => setSource(null)} />
       ) : (
-        <b>{initials}</b>
+        <span className="profile-fallback">
+          <i />
+          <b>{initials}</b>
+        </span>
       )}
     </span>
   );
@@ -507,7 +565,6 @@ function Tournament({ state, onChange }: { state: GameState; onChange: (state: G
   const [started, setStarted] = useState(false);
   const [goalCelebration, setGoalCelebration] = useState("");
   const previousOurGoals = useRef(0);
-  const audioContext = useRef<AudioContext | null>(null);
   const celebrationTimer = useRef<number | null>(null);
   const campaign = state.campaign!;
   const current = campaign.matches[visible - 1];
@@ -541,47 +598,27 @@ function Tournament({ state, onChange }: { state: GameState; onChange: (state: G
 
   useEffect(() => () => {
     if (celebrationTimer.current) window.clearTimeout(celebrationTimer.current);
-    audioContext.current?.close();
+    window.speechSynthesis?.cancel();
   }, []);
 
   const playGoalSound = () => {
-    const AudioContextClass = window.AudioContext;
-    const context = audioContext.current ?? new AudioContextClass();
-    audioContext.current = context;
-    void context.resume();
-
-    const now = context.currentTime;
-    const master = context.createGain();
-    master.gain.setValueAtTime(0.0001, now);
-    master.gain.exponentialRampToValueAtTime(0.34, now + 0.03);
-    master.gain.exponentialRampToValueAtTime(0.0001, now + 1.7);
-    master.connect(context.destination);
-
-    [392, 523.25, 659.25].forEach((frequency, index) => {
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = index === 0 ? "sawtooth" : "square";
-      oscillator.frequency.setValueAtTime(frequency, now);
-      oscillator.frequency.linearRampToValueAtTime(frequency * 1.08, now + 0.8);
-      gain.gain.setValueAtTime(0.11 / (index + 1), now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.45);
-      oscillator.connect(gain);
-      gain.connect(master);
-      oscillator.start(now + index * 0.05);
-      oscillator.stop(now + 1.5);
-    });
+    if (!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const shout = new SpeechSynthesisUtterance("Gooooooooool!");
+    shout.lang = "pt-BR";
+    shout.rate = 0.72;
+    shout.pitch = 0.72;
+    shout.volume = 1;
+    window.speechSynthesis.speak(shout);
   };
 
   useEffect(() => {
     if (liveOurGoals <= previousOurGoals.current) return;
-    const latestGoal = visibleEvents
-      .filter((event) => event.type === "goal" && event.side === "ours")
-      .at(-1);
     previousOurGoals.current = liveOurGoals;
-    setGoalCelebration(latestGoal?.text.replace(". GOL!", "") ?? "GOL DO SEU TIME!");
+    setGoalCelebration("GOOOL!");
     playGoalSound();
     if (celebrationTimer.current) window.clearTimeout(celebrationTimer.current);
-    celebrationTimer.current = window.setTimeout(() => setGoalCelebration(""), 2400);
+    celebrationTimer.current = window.setTimeout(() => setGoalCelebration(""), 1100);
   }, [liveOurGoals, visibleEvents]);
 
   const next = () => {
@@ -593,9 +630,10 @@ function Tournament({ state, onChange }: { state: GameState; onChange: (state: G
     <main className="tournament-page">
       {goalCelebration && (
         <div className="goal-celebration" role="status" aria-live="assertive">
-          <div className="goal-rays" />
-          <strong>GOOOOL!</strong>
-          <span>{goalCelebration}</span>
+          <div className="goal-confetti" aria-hidden="true">
+            {Array.from({ length: 18 }, (_, index) => <i key={index} />)}
+          </div>
+          <strong>{goalCelebration}</strong>
         </div>
       )}
       <div className="campaign-shell">
@@ -645,8 +683,6 @@ function Tournament({ state, onChange }: { state: GameState; onChange: (state: G
           disabled={started && !matchEnded}
           onClick={() => {
             if (!started) {
-              audioContext.current ??= new AudioContext();
-              void audioContext.current.resume();
               setStarted(true);
               setPaused(false);
             } else {

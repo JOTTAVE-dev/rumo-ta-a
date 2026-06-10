@@ -269,6 +269,52 @@ const stableNoise = (value: string) => {
   return Math.abs(hash % 8);
 };
 
+const stageStrength: Record<string, number> = {
+  "group stage": 0,
+  "second group stage": 3,
+  "round of 16": 2,
+  "quarter-final": 4,
+  "quarter-finals": 4,
+  "semi-final": 6,
+  "semi-finals": 6,
+  "third-place match": 6,
+  "final": 8
+};
+
+export const calculateHistoricalOverall = ({
+  sector,
+  appearances,
+  starts,
+  goals,
+  bestStage,
+  pedigree,
+  noise
+}: {
+  sector: Sector;
+  appearances: number;
+  starts: number;
+  goals: number;
+  bestStage: number;
+  pedigree: number;
+  noise: number;
+}) => {
+  const goalWeight =
+    sector === "FWD" ? 2.8 :
+    sector === "MID" ? 3.6 :
+    sector === "DEF" ? 5 :
+    6;
+  const participation = Math.min(9, appearances * 1.35);
+  const starterImpact = appearances ? Math.min(6, (starts / appearances) * 6) : 0;
+  const scoringImpact = Math.min(12, goals * goalWeight);
+  const tournamentImpact = Math.min(8, bestStage);
+  const pedigreeImpact = Math.min(4, pedigree * 0.55);
+  const overall =
+    69 + participation + starterImpact + scoringImpact +
+    tournamentImpact + pedigreeImpact + noise * 0.22;
+
+  return Math.round(Math.max(70, Math.min(97, overall)));
+};
+
 const displayName = (given: string, family: string) => {
   const first = given === "not applicable" ? "" : given;
   return `${first} ${family}`.trim();
@@ -283,10 +329,15 @@ export const loadHistoricalPlayers = async (): Promise<HistoricalPlayer[]> => {
 
   const appearances = new Map<string, number>();
   const starts = new Map<string, number>();
+  const stages = new Map<string, number>();
   for (const row of parseCsv(appearancesText)) {
     const key = `${row.tournament_id}:${row.player_id}`;
     appearances.set(key, (appearances.get(key) ?? 0) + 1);
     starts.set(key, (starts.get(key) ?? 0) + Number(row.starter || 0));
+    stages.set(
+      key,
+      Math.max(stages.get(key) ?? 0, stageStrength[row.stage_name.toLowerCase()] ?? 0)
+    );
   }
 
   const goals = new Map<string, number>();
@@ -310,15 +361,15 @@ export const loadHistoricalPlayers = async (): Promise<HistoricalPlayer[]> => {
       const sector = positionMap[row.position_code] ?? "MID";
       const name = displayName(row.given_name, row.family_name);
       const shirtNumber = Number(row.shirt_number) || 0;
-      const goalWeight =
-        sector === "FWD" ? 2 : sector === "MID" ? 3 : sector === "DEF" ? 5 : 1;
-      const raw =
-        65 +
-        (teamPedigree[row.team_name] ?? 1) +
-        Math.min(7, playerAppearances) +
-        Math.min(3, playerStarts * 0.35) +
-        Math.min(10, playerGoals * goalWeight) +
-        stableNoise(row.player_id) * 0.45;
+      const overall = calculateHistoricalOverall({
+        sector,
+        appearances: playerAppearances,
+        starts: playerStarts,
+        goals: playerGoals,
+        bestStage: stages.get(key) ?? 0,
+        pedigree: teamPedigree[row.team_name] ?? 1,
+        noise: stableNoise(row.player_id)
+      });
 
       return {
         id: `${year}-${row.player_id}`,
@@ -329,7 +380,7 @@ export const loadHistoricalPlayers = async (): Promise<HistoricalPlayer[]> => {
         year,
         sector,
         positions: inferPositions(name, sector, shirtNumber, row.player_id),
-        overall: Math.max(60, Math.min(95, Math.round(raw))),
+        overall,
         goals: playerGoals,
         appearances: playerAppearances,
         shirtNumber
