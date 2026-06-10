@@ -153,7 +153,7 @@ button:disabled { cursor: not-allowed; opacity: .42; }
 .pitch-mark--box { width: 36%; height: 14%; left: 32%; border: 2px solid rgba(255,255,255,.7); }
 .pitch-mark--box.top { top: 3%; border-top: 0; }
 .pitch-mark--box.bottom { bottom: 3%; border-bottom: 0; }
-.pitch-slot { position: absolute; z-index: 4; transform: translate(-50%, -50%); width: 48px; height: 48px; padding: 0; border: 2px dashed rgba(255,255,255,.9); border-radius: 50%; display: grid; place-items: center; color: white; background: rgba(18,62,40,.65); opacity: 1; }
+.pitch-slot { position: absolute; z-index: 4; transform: translate(-50%, -50%); width: 48px; height: 48px; padding: 0; border: 2px dashed rgba(255,255,255,.9); border-radius: 50%; display: grid; place-items: center; color: white; background: rgba(18,62,40,.65); opacity: 1; transition: left .45s ease, top .45s ease, background-color .25s ease; }
 .pitch-slot:disabled { cursor: default; opacity: 1; }
 .pitch-slot .pitch-player-name { max-width: 80px; overflow: hidden; text-overflow: ellipsis; font: 800 11px "Barlow Condensed"; white-space: nowrap; }
 .pitch-slot.filled { width: 54px; height: 54px; background: #f4e5bf; color: var(--ink); border: 3px solid var(--red); box-shadow: 0 4px 0 rgba(0,0,0,.25); }

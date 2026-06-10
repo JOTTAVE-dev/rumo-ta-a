@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calculateMetrics, compatibleSlots, drawCombination, simulateCampaign } from "./engine";
-import { getFormation } from "./formations";
+import { getFormation, getStyledFormationSlots } from "./formations";
 import type { DraftPick, HistoricalPlayer } from "./types";
 
 const player = (
@@ -56,6 +56,20 @@ describe("regras do draft", () => {
     expect(leftBack.y).toBeLessThan(centerBack.y);
     expect(winger.x).toBeLessThan(25);
     expect(striker.y).toBeLessThan(winger.y);
+  });
+
+  it("reposiciona as linhas conforme o estilo tático", () => {
+    const balanced = getStyledFormationSlots("4-3-3", "Equilibrado");
+    const defensive = getStyledFormationSlots("4-3-3", "Defensivo");
+    const offensive = getStyledFormationSlots("4-3-3", "Ofensivo");
+    const byLabel = (slots: typeof balanced, label: string) =>
+      slots.find((slot) => slot.label === label)!;
+
+    expect(byLabel(defensive, "VOL").y).toBeGreaterThan(byLabel(balanced, "VOL").y);
+    expect(byLabel(defensive, "PE").x).toBeGreaterThan(byLabel(balanced, "PE").x);
+    expect(byLabel(offensive, "LE").y).toBeLessThan(byLabel(balanced, "LE").y);
+    expect(byLabel(offensive, "PE").x).toBeLessThan(byLabel(balanced, "PE").x);
+    expect(byLabel(offensive, "GOL")).toEqual(byLabel(balanced, "GOL"));
   });
 
   it("aceita apenas vagas livres do mesmo setor", () => {

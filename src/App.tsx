@@ -18,7 +18,7 @@ import {
   drawCombination,
   simulateCampaign
 } from "./engine";
-import { formations, getFormation } from "./formations";
+import { formations, getFormation, getStyledFormationSlots } from "./formations";
 import type {
   DraftPick,
   GameMode,
@@ -202,23 +202,25 @@ function Landing({ onPlay }: { onPlay: () => void }) {
 
 function Pitch({
   formationId,
+  style,
   picks,
   highlightedSlotIds = [],
   onSlotClick
 }: {
   formationId: string;
+  style: Style;
   picks: DraftPick[];
   highlightedSlotIds?: string[];
   onSlotClick?: (slotId: string) => void;
 }) {
-  const formation = getFormation(formationId);
+  const slots = getStyledFormationSlots(formationId, style);
   return (
-    <div className="pitch">
+    <div className={`pitch pitch--${style.toLowerCase()}`} aria-label={`${formationId} ${style}`}>
       <div className="pitch-mark pitch-mark--half" />
       <div className="pitch-mark pitch-mark--circle" />
       <div className="pitch-mark pitch-mark--box top" />
       <div className="pitch-mark pitch-mark--box bottom" />
-      {formation.slots.map((slot) => {
+      {slots.map((slot) => {
         const pick = picks.find((item) => item.slotId === slot.id);
         const highlighted = highlightedSlotIds.includes(slot.id);
         return (
@@ -467,6 +469,7 @@ function Draft({
           </div>
           <Pitch
             formationId={state.formationId}
+            style={state.style}
             picks={state.picks}
             highlightedSlotIds={pendingSlots}
             onSlotClick={(slotId) => pending && commitPick(pending, slotId)}
@@ -696,7 +699,7 @@ function Summary({ state, onRestart, onHome }: { state: GameState; onRestart: ()
         <section className="summary-card lineup-summary">
           <h2>ESCALAÇÃO FINAL</h2>
           <div className="summary-meta"><span>{state.formationId}</span><span>{state.style}</span><span>{state.mode}</span><span>OVR {metrics.overall}</span></div>
-          <Pitch formationId={state.formationId} picks={state.picks} />
+          <Pitch formationId={state.formationId} style={state.style} picks={state.picks} />
         </section>
         <section className="summary-card stats-summary">
           <h2>A CAMPANHA</h2>

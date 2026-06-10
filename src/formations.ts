@@ -1,4 +1,4 @@
-import type { Formation, Sector } from "./types";
+import type { Formation, FormationSlot, Sector, Style } from "./types";
 
 type PositionedSlot = [label: string, sector: Sector, x: number, y: number];
 
@@ -78,3 +78,41 @@ export const formations: Formation[] = [
 
 export const getFormation = (id: string) =>
   formations.find((formation) => formation.id === id) ?? formations[0];
+
+const clamp = (value: number, minimum: number, maximum: number) =>
+  Math.max(minimum, Math.min(maximum, value));
+
+const flankPositions = new Set(["LE", "LD", "ALA", "ME", "MD", "PE", "PD"]);
+const defensiveLine = new Set(["LE", "LD", "ZAG", "ALA"]);
+
+export const getStyledFormationSlots = (
+  formationId: string,
+  style: Style
+): FormationSlot[] =>
+  getFormation(formationId).slots.map((slot) => {
+    if (slot.sector === "GK" || style === "Equilibrado") return { ...slot };
+
+    const isFlank = flankPositions.has(slot.label);
+    const isDefender = defensiveLine.has(slot.label);
+    let x = slot.x;
+    let y = slot.y;
+
+    if (style === "Defensivo") {
+      const compactness = isFlank ? 0.86 : 0.92;
+      x = 50 + (slot.x - 50) * compactness;
+      y += slot.sector === "DEF" ? 4 : slot.sector === "MID" ? 7 : 8;
+    } else {
+      const width = isFlank ? 1.08 : 1.02;
+      x = 50 + (slot.x - 50) * width;
+      y -= isDefender && isFlank ? 12 :
+        slot.sector === "DEF" ? 8 :
+        slot.sector === "MID" ? 7 :
+        3;
+    }
+
+    return {
+      ...slot,
+      x: clamp(x, 8, 92),
+      y: clamp(y, 10, 86)
+    };
+  });
